@@ -1,0 +1,24 @@
+package com.opencode.sideload
+
+/**
+ * JNI bridge. Every native entry point returns a JSON string so the UI can
+ * render errors/codes uniformly and logcat stays readable.
+ *
+ * The native side is a Rust cdylib (`libsideload.so`) cross-compiled with the
+ * Android NDK toolchain — no Termux, no proot, no Runtime.exec("sh").
+ */
+object NativeBridge {
+    init {
+        System.loadLibrary("sideloadjni")
+    }
+
+    external fun nativeInit(): String
+    external fun nativeAnisette(url: String): String
+    external fun nativeLoginStart(email: String, password: String, anisetteUrl: String): String
+    external fun nativeTwoFactor(code: String): String
+    external fun nativeConnect(): String
+    external fun nativePair(): String
+    external fun nativeSign(ipaPath: String, certPath: String, provPath: String, keyPath: String): String
+    external fun nativeInstall(ipaPath: String): String
+    external fun nativeAbort()
+}

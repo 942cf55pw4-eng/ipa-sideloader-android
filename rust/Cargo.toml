@@ -1,0 +1,18 @@
+[package]
+name = "sideload"
+version = "0.1.0"
+edition = "2021"
+
+[lib]
+name = "sideload"
+crate-type = ["staticlib", "cdylib"]
+
+# No third-party dependencies on purpose: they would require a host linker
+# (MSVC here, which is not installed). The native logic talks to the app via a
+# small C ABI consumed by the C++ JNI bridge compiled by CMake/NDK.
+
+[profile.release]
+opt-level = "z"
+lto = "thin"
+strip = true
+panic = "abort"
