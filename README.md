@@ -67,7 +67,10 @@ sdkmanager --install "ndk;27.2.12479018"
 # 2. Rust target
 rustup target add aarch64-linux-android
 
-# 3. Rust core (staticlib; CMake links it into libsideloadjni.so)
+# 3. Rust core (staticlib; CMake links it into libsideloadjni.so).
+#    The linker is supplied via env var so no machine-specific cargo config
+#    is checked in (this also makes CI work on x64 Windows runners).
+$env:CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER = "$env:ANDROID_HOME\ndk\27.2.12479018\toolchains\llvm\prebuilt\windows-x86_64\bin\aarch64-linux-android27-clang.cmd"
 cd rust
 cargo build --release --target aarch64-linux-android
 cd ..
@@ -77,8 +80,16 @@ cd ..
 ```
 
 The native layer is built by `app/src/main/cpp/CMakeLists.txt`: it links
-`rust/target/aarch64-linux-android/release/libsideload.a` plus `log`, `dl`,
-`m`, `pthread` into `libsideloadjni.so`. Only arm64-v8a is enabled initially.
+`rust/target/aarch64-linux-android/release/libsideload.a` plus `liblog` into
+`libsideloadjni.so`. pthread/dl/m are part of bionic libc — there are no
+separate `-l` libraries for them. Only arm64-v8a is enabled initially.
+
+## CI
+
+`.github/workflows/build.yml` runs on `windows-latest` for push/PR/manual:
+installs NDK + CMake, builds the Rust core, runs `assembleDebug`, checks
+`readelf -d` / `nm -D` for non-bionic dependencies, and uploads the APK as an
+artifact named `app-debug-arm64`.
 
 Verify linkage:
 
