@@ -103,7 +103,14 @@ jobs:
           Write-Host '--- undefined dynamic symbols ---'
           $undef = & (Join-Path $bin 'llvm-nm.exe') -D --undefined-only $so
           $undef | Select-Object -First 25
-          $bad = $undef | Where-Object { $_ -match '\sU\s' -and $_ -notmatch '@LIBC' }
+          # auth_* resolves from libauth_bridge.so, __emutls_* comes from the
+          # Rust runtime in that same shared object. Everything else must be @LIBC.
+          $bad = $undef | Where-Object {
+            $_ -match '\sU\s' -and
+            $_ -notmatch '@LIBC' -and
+            $_ -notmatch 'U auth_' -and
+            $_ -notmatch 'U __emutls_'
+          }
           if ($bad) { throw "Unexpected undefined symbols (non-bionic): $bad" }
 
           Write-Host '--- exported JNI symbols ---'
