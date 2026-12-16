@@ -30,6 +30,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -90,6 +91,10 @@ private fun SideloadScreen(activity: MainActivity) {
     val s = remember { UiState() }
     val scope = rememberCoroutineScope()
     val scroll = rememberScrollState()
+    val usb = remember { UsbBridge(activity) }
+    DisposableEffect(Unit) {
+        onDispose { usb.close() }
+    }
 
     val pickIpa = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         if (uri == null) return@rememberLauncherForActivityResult
@@ -176,11 +181,29 @@ private fun SideloadScreen(activity: MainActivity) {
 
             Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp)) {
-                    Text("3. Device (root, in-process usbmux)", style = MaterialTheme.typography.titleMedium)
+                    Text("3. iPhone over USB (UsbManager permission)", style = MaterialTheme.typography.titleMedium)
                     Text("status: ${s.status}")
                     Spacer(Modifier.height(8.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(onClick = { run("connect") { NativeBridge.nativeConnect() } }, enabled = !s.busy) { Text("Connect") }
+                        Button(onClick = {
+                            val device = usb.findAppleDevice()
+                            if (device == null) {
+                                s.add("USB: no Apple device (VID 0x05AC). Check OTG / unlock iPhone.")
+                            } else if (usb.hasPermission(device)) {
+                                s.add("USB: permission already granted, connecting")
+                                run("usb") { usb.connect(device) }
+                            } else {
+                                s.add("USB: requesting permission for ${device.productName}")
+                                usb.requestPermission(device) { granted ->
+                                    if (granted) {
+                                        s.add("USB: permission granted")
+                                        run("usb") { usb.connect(device) }
+                                    } else {
+                                        s.add("USB: permission denied")
+                                    }
+                                }
+                            }
+                        }, enabled = !s.busy) { Text("Find iPhone / Connect") }
                         Button(onClick = { run("pair") { NativeBridge.nativePair() } }, enabled = !s.busy) { Text("Pair / Trust") }
                         Button(onClick = { run("install") { NativeBridge.nativeInstall(s.ipaPath) } }, enabled = !s.busy && s.ipaPath.isNotEmpty()) { Text("Install") }
                     }

@@ -28,7 +28,7 @@ endif()
 add_library(auth_bridge SHARED IMPORTED)
 set_target_properties(auth_bridge PROPERTIES IMPORTED_LOCATION "${AUTH_SHARED}")
 
-add_library(sideloadjni SHARED sideload_jni.cpp)
+add_library(sideloadjni SHARED sideload_jni.cpp usb_bridge.cpp)
 # On bionic, pthread/dl/m are part of libc — there are no separate libraries.
 # Only liblog is an actual NDK library.
 target_link_libraries(sideloadjni sideload_static auth_bridge log)

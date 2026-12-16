@@ -20,6 +20,12 @@ char *auth_login(const char *email, const char *password, const char *anisette_j
 char *auth_verify_2fa(const char *code);
 char *auth_send_device_2fa();
 void auth_string_free(char *ptr);
+
+// Direct USB bridge over the fd from UsbManager (usbdevfs ioctls).
+char *usb_bridge_connect(int fd, int iface, int ep_in, int ep_out,
+                         int packet_size, int vid, int pid);
+void usb_bridge_string_free(char *ptr);
+void usb_bridge_close();
 }
 
 static jstring to_jstring(JNIEnv *env, char *raw) {
@@ -81,8 +87,16 @@ Java_com_opencode_sideload_NativeBridge_nativeTwoFactor(JNIEnv *env, jclass, jst
 }
 
 JNIEXPORT jstring JNICALL
-Java_com_opencode_sideload_NativeBridge_nativeConnect(JNIEnv *env, jclass) {
-    return to_jstring(env, sideload_connect());
+Java_com_opencode_sideload_NativeBridge_nativeConnect(
+        JNIEnv *env, jclass, jint fd, jint iface, jint ep_in, jint ep_out,
+        jint packet_size, jint vid, jint pid) {
+    char *raw = usb_bridge_connect(fd, iface, ep_in, ep_out, packet_size, vid, pid);
+    if (raw == nullptr) {
+        return env->NewStringUTF("{\"ok\":false,\"error\":\"native alloc failed\"}");
+    }
+    jstring result = env->NewStringUTF(raw);
+    usb_bridge_string_free(raw);
+    return result;
 }
 
 JNIEXPORT jstring JNICALL

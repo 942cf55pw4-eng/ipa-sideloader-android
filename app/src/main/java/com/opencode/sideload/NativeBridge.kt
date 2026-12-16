@@ -17,7 +17,11 @@ object NativeBridge {
     /** anisetteJson comes from AnisetteProvider.headers() (SideStore v3 server). */
     external fun nativeLoginStart(email: String, password: String, anisetteJson: String): String
     external fun nativeTwoFactor(code: String): String
-    external fun nativeConnect(): String
+    /** fd + endpoints come from UsbManager after the permission dialog. */
+    external fun nativeConnect(
+        fd: Int, iface: Int, epIn: Int, epOut: Int,
+        packetSize: Int, vid: Int, pid: Int
+    ): String
     external fun nativePair(): String
     external fun nativeSign(ipaPath: String, certPath: String, provPath: String, keyPath: String): String
     external fun nativeInstall(ipaPath: String): String

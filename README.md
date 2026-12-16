@@ -32,12 +32,16 @@ The reference implementation this project follows is
 Because all of it is Rust, there is no glibc dependency to fix: the cdylib is
 linked by NDK clang against bionic. `readelf -d` shows no glibc `NEEDED` entries.
 
-## Root and USB
+## USB
 
-With root, the app opens `/dev/bus/usb/...` itself and runs an in-process
-usbmux multiplexer (no daemon, no `su` command). `idevice` connects to the
-UNIX socket exposed by that multiplexer. This is intentional: it keeps the
-whole flow inside the app process.
+No root and no daemon required. The app uses `UsbManager.requestPermission()`,
+opens `UsbDeviceConnection`, claims the Apple vendor-specific interface with
+bulk IN/OUT endpoints and passes the raw fd + endpoints to JNI. The native side
+drives `usbdevfs` ioctls (`USBDEVFS_CLAIMINTERFACE`, `USBDEVFS_BULK`) directly
+on that fd — no `su`, no shell, no chroot.
+
+The fd/endpoint transport is implemented; the usbmux protocol relay on top of
+it (needed by `idevice`) is not wired yet.
 
 ## Status (honest)
 
@@ -45,7 +49,10 @@ whole flow inside the app process.
 | --- | --- |
 | Gradle/Compose scaffold, SAF → `cacheDir` | implemented |
 | Rust staticlib + C++ JNI bridge (`libsideloadjni.so`) | implemented |
-| `omnisette` remote anisette v3 | **not wired yet** |
+| USB permission + fd/bulk transport (`UsbBridge`) | implemented |
+| usbmux relay over the USB transport | **not wired yet** |
+| Anisette via `ani.sidestore.io` (Kotlin JSON → JNI) | implemented |
+| `omnisette` remote anisette v3 | not used (headers fetched in Kotlin) |
 | GrandSlam SRP + 2FA | **not wired yet** |
 | in-process usbmux over `/dev/bus/usb` | **not wired yet** |
 | `idevice` installation_proxy install | **not wired yet** |
