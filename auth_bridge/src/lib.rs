@@ -105,7 +105,10 @@ pub extern "C" fn auth_send_device_2fa() -> *mut c_char {
 #[no_mangle]
 pub extern "C" fn auth_get_extras() -> *mut c_char {
     match with_account(|a| runtime().block_on(a.get_auth_extras())) {
-        Ok(Ok(extras)) => out(format!("{{\"extras\":\"{:?}\"}}", extras)),
+        Ok(Ok(extras)) => out(format!(
+            "{{\"trusted_phones\":{}}}",
+            extras.trusted_phone_numbers.len()
+        )),
         Ok(Err(e)) => err(e),
         Err(e) => err(e),
     }
