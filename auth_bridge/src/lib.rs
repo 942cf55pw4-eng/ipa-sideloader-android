@@ -5,11 +5,13 @@
 //! library is needed here. The API is stepwise because 2FA is interactive.
 
 use std::collections::HashMap;
-use std::ffi::{CStr, c_char, c_void};
+use std::ffi::{CStr, CString, c_char};
 use std::sync::{Mutex, OnceLock};
 use std::time::SystemTime;
 
-use plume_core::auth::{Account, AnisetteConfiguration, AnisetteData};
+use omnisette::AnisetteConfiguration;
+use plume_core::auth::Account;
+use plume_core::auth::anisette_data::AnisetteData;
 use tokio::runtime::Runtime;
 
 static RUNTIME: OnceLock<Runtime> = OnceLock::new();
@@ -92,23 +94,18 @@ pub unsafe extern "C" fn auth_login(
 /// Ask Apple to push the 2FA confirmation to trusted devices.
 #[no_mangle]
 pub extern "C" fn auth_send_device_2fa() -> *mut c_char {
-    let res = with_account(|a| runtime().block_on(a.send_2fa_to_devices()));
-    match res {
+    match with_account(|a| runtime().block_on(a.send_2fa_to_devices())) {
         Ok(Ok(state)) => out(format!("{{\"state\":\"{:?}\"}}", state)),
         Ok(Err(e)) => err(e),
         Err(e) => err(e),
     }
 }
 
-/// Fetch trusted phone numbers for the SMS fallback.
+/// Trusted phone numbers for the SMS fallback (Debug string, no serde impl).
 #[no_mangle]
 pub extern "C" fn auth_get_extras() -> *mut c_char {
-    let res = with_account(|a| runtime().block_on(a.get_auth_extras()));
-    match res {
-        Ok(Ok(extras)) => match serde_json::to_string(&extras) {
-            Ok(s) => out(s),
-            Err(e) => err(e),
-        },
+    match with_account(|a| runtime().block_on(a.get_auth_extras())) {
+        Ok(Ok(extras)) => out(format!("{{\"extras\":\"{:?}\"}}", extras)),
         Ok(Err(e)) => err(e),
         Err(e) => err(e),
     }
@@ -118,39 +115,7 @@ pub extern "C" fn auth_get_extras() -> *mut c_char {
 #[no_mangle]
 pub unsafe extern "C" fn auth_verify_2fa(code: *const c_char) -> *mut c_char {
     let code = arg(code);
-    let res = with_account(|a| runtime().block_on(a.verify_2fa(code)));
-    match res {
-        Ok(Ok(state)) => out(format!("{{\"state\":\"{:?}\"}}", state)),
-        Ok(Err(e)) => err(e),
-        Err(e) => err(e),
-    }
-}
-
-/// Request an SMS code to the given trusted phone id.
-#[no_mangle]
-pub unsafe extern "C" fn auth_send_sms(phone_id: i64) -> *mut c_char {
-    let res = with_account(|a| runtime().block_on(a.send_sms_2fa_to_devices(phone_id as u32)));
-    match res {
-        Ok(Ok(state)) => out(format!("{{\"state\":\"{:?}\"}}", state)),
-        Ok(Err(e)) => err(e),
-        Err(e) => err(e),
-    }
-}
-
-/// Submit an SMS code. State body is cached by plume_core; callers that use
-/// SMS can re-run auth_send_sms then this method (kept for completeness).
-#[no_mangle]
-pub unsafe extern "C" fn auth_verify_sms(code: *const c_char, phone_id: i64) -> *mut c_char {
-    let code = arg(code);
-    let res = with_account(|a| {
-        let body = plume_core::auth::VerifyBody {
-            phone_number: plume_core::auth::PhoneNumber { id: phone_id as u32 },
-            mode: "sms".to_string(),
-            security_code: None,
-        };
-        runtime().block_on(a.verify_sms_2fa(code, body))
-    });
-    match res {
+    match with_account(|a| runtime().block_on(a.verify_2fa(code))) {
         Ok(Ok(state)) => out(format!("{{\"state\":\"{:?}\"}}", state)),
         Ok(Err(e)) => err(e),
         Err(e) => err(e),
@@ -163,7 +128,3 @@ pub extern "C" fn auth_logout() {
         *guard = None;
     }
 }
-
-// Keep `c_void` referenced so cbindgen emits a stable header section.
-#[allow(dead_code)]
-type OpaqueContext = *mut c_void;
