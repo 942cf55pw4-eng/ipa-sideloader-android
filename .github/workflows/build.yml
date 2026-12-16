@@ -87,3 +87,53 @@ jobs:
           name: app-debug-arm64
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
+
+  # idevice-ffi is the C API of the Rust idevice stack. It gives us pairing
+  # (lockdownd Pair), start_session and installation_proxy_install without
+  # libimobiledevice/glibc. Built here because the dev box has no MSVC linker.
+  idevice:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Rust (Android target)
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android
+
+      - name: Prepare Android SDK (NDK sysroot for the linker)
+        shell: pwsh
+        run: |
+          $sdkRoot = $env:ANDROID_HOME
+          if (-not $sdkRoot) { $sdkRoot = 'C:\Android\android-sdk' }
+          $sm = Join-Path $sdkRoot 'cmdline-tools\latest\bin\sdkmanager.bat'
+          if (-not (Test-Path $sm)) {
+            $c = Get-ChildItem (Join-Path $sdkRoot 'cmdline-tools') -Recurse -Filter 'sdkmanager.bat' -ErrorAction SilentlyContinue
+            if ($c) { $sm = $c[0].FullName }
+          }
+          1..12 | ForEach-Object { 'y' } | & $sm --licenses | Out-Null
+          & $sm --install "ndk;27.2.12479018"
+          if ($LASTEXITCODE -ne 0) { throw "sdkmanager install failed: $LASTEXITCODE" }
+
+      - name: Clone idevice
+        shell: pwsh
+        run: git clone --depth 1 https://github.com/jkcoxson/idevice.git idevice-src
+
+      - name: Build idevice-ffi for Android
+        shell: pwsh
+        run: |
+          $ndk = Join-Path $env:ANDROID_HOME 'ndk\27.2.12479018'
+          $env:CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER = Join-Path $ndk 'toolchains\llvm\prebuilt\windows-x86_64\bin\aarch64-linux-android27-clang.cmd'
+          cargo build --release --target aarch64-linux-android `
+            --manifest-path idevice-src/ffi/Cargo.toml `
+            --no-default-features `
+            --features "pair,installation_proxy,usbmuxd,rustcrypto"
+          if ($LASTEXITCODE -ne 0) { throw "idevice-ffi build failed: $LASTEXITCODE" }
+
+      - name: Upload idevice-ffi library
+        uses: actions/upload-artifact@v4
+        with:
+          name: idevice-ffi-arm64
+          path: idevice-src/target/aarch64-linux-android/release/libidevice_ffi.so
+          if-no-files-found: error
