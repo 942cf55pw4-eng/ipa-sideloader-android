@@ -14,6 +14,12 @@ char *sideload_sign(const char *ipa, const char *cert, const char *prov, const c
 char *sideload_install(const char *ipa);
 void sideload_abort();
 void sideload_free(char *ptr);
+
+// Auth bridge (Rust / plume_core) — GrandSlam SRP + 2FA.
+char *auth_login(const char *email, const char *password, const char *anisette_json);
+char *auth_verify_2fa(const char *code);
+char *auth_send_device_2fa();
+void auth_string_free(char *ptr);
 }
 
 static jstring to_jstring(JNIEnv *env, char *raw) {
@@ -22,6 +28,15 @@ static jstring to_jstring(JNIEnv *env, char *raw) {
     }
     jstring result = env->NewStringUTF(raw);
     sideload_free(raw);
+    return result;
+}
+
+static jstring auth_to_jstring(JNIEnv *env, char *raw) {
+    if (raw == nullptr) {
+        return env->NewStringUTF("");
+    }
+    jstring result = env->NewStringUTF(raw);
+    auth_string_free(raw);
     return result;
 }
 
@@ -52,17 +67,17 @@ Java_com_opencode_sideload_NativeBridge_nativeAnisette(JNIEnv *env, jclass, jstr
 
 JNIEXPORT jstring JNICALL
 Java_com_opencode_sideload_NativeBridge_nativeLoginStart(
-        JNIEnv *env, jclass, jstring email, jstring password, jstring url) {
+        JNIEnv *env, jclass, jstring email, jstring password, jstring anisetteJson) {
     std::string e = from_jstring(env, email);
     std::string p = from_jstring(env, password);
-    std::string u = from_jstring(env, url);
-    return to_jstring(env, sideload_login_start(e.c_str(), p.c_str(), u.c_str()));
+    std::string a = from_jstring(env, anisetteJson);
+    return auth_to_jstring(env, auth_login(e.c_str(), p.c_str(), a.c_str()));
 }
 
 JNIEXPORT jstring JNICALL
 Java_com_opencode_sideload_NativeBridge_nativeTwoFactor(JNIEnv *env, jclass, jstring code) {
     std::string c = from_jstring(env, code);
-    return to_jstring(env, sideload_two_factor(c.c_str()));
+    return auth_to_jstring(env, auth_verify_2fa(c.c_str()));
 }
 
 JNIEXPORT jstring JNICALL

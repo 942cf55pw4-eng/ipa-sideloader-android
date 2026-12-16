@@ -14,7 +14,8 @@ object NativeBridge {
 
     external fun nativeInit(): String
     external fun nativeAnisette(url: String): String
-    external fun nativeLoginStart(email: String, password: String, anisetteUrl: String): String
+    /** anisetteJson comes from AnisetteProvider.headers() (SideStore v3 server). */
+    external fun nativeLoginStart(email: String, password: String, anisetteJson: String): String
     external fun nativeTwoFactor(code: String): String
     external fun nativeConnect(): String
     external fun nativePair(): String

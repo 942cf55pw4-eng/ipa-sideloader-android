@@ -35,7 +35,7 @@ fn out(value: String) -> *mut c_char {
         .into_raw()
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn auth_string_free(ptr: *mut c_char) {
     if !ptr.is_null() {
         drop(unsafe { CString::from_raw(ptr) });
@@ -54,7 +54,7 @@ fn with_account<T>(f: impl FnOnce(&mut Account) -> T) -> Result<T, String> {
 
 /// Start GrandSlam SRP login. `anisette_json` is the JSON object returned by
 /// the anisette server (header name -> value).
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn auth_login(
     email: *const c_char,
     password: *const c_char,
@@ -92,7 +92,7 @@ pub unsafe extern "C" fn auth_login(
 }
 
 /// Ask Apple to push the 2FA confirmation to trusted devices.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn auth_send_device_2fa() -> *mut c_char {
     match with_account(|a| runtime().block_on(a.send_2fa_to_devices())) {
         Ok(Ok(state)) => out(format!("{{\"state\":\"{:?}\"}}", state)),
@@ -102,7 +102,7 @@ pub extern "C" fn auth_send_device_2fa() -> *mut c_char {
 }
 
 /// Trusted phone numbers for the SMS fallback (Debug string, no serde impl).
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn auth_get_extras() -> *mut c_char {
     match with_account(|a| runtime().block_on(a.get_auth_extras())) {
         Ok(Ok(extras)) => out(format!(
@@ -115,7 +115,7 @@ pub extern "C" fn auth_get_extras() -> *mut c_char {
 }
 
 /// Submit the 6-digit code from a trusted device.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn auth_verify_2fa(code: *const c_char) -> *mut c_char {
     let code = unsafe { arg(code) };
     match with_account(|a| runtime().block_on(a.verify_2fa(code))) {
@@ -125,7 +125,7 @@ pub unsafe extern "C" fn auth_verify_2fa(code: *const c_char) -> *mut c_char {
     }
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn auth_logout() {
     if let Ok(mut guard) = ACCOUNT.lock() {
         *guard = None;

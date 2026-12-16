@@ -158,9 +158,14 @@ private fun SideloadScreen(activity: MainActivity) {
                         }
                         Button(onClick = {
                             run("login") {
-                                val r = NativeBridge.nativeLoginStart(s.email, s.password, s.anisetteUrl)
+                                val anisette = AnisetteProvider.headers()
+                                s.add("anisette: ${JSONObject(anisette).length()} headers from ani.sidestore.io")
+                                val r = NativeBridge.nativeLoginStart(s.email, s.password, anisette)
                                 try {
-                                    if (JSONObject(r).optBoolean("needs_2fa")) s.needs2fa = true
+                                    val state = JSONObject(r).optString("state")
+                                    if (state.contains("2FA") || state.contains("NeedsLogin")) {
+                                        s.needs2fa = true
+                                    }
                                 } catch (_: Exception) {}
                                 r
                             }
