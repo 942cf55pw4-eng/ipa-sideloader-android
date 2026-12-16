@@ -19,12 +19,28 @@ jobs:
           distribution: microsoft
           java-version: '17'
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
-
-      - name: Install NDK 27.2.12479018 and CMake 3.22.1
+      # android-actions/setup-android@v3 still runs `sdkmanager tools`, a
+      # package that was removed from Google's repository -> exit code 1.
+      # The windows-latest image already ships an Android SDK, so use its
+      # sdkmanager directly and install only what this project needs.
+      - name: Prepare Android SDK packages
         shell: pwsh
-        run: sdkmanager --install "ndk;27.2.12479018" "cmake;3.22.1"
+        run: |
+          $sdkRoot = $env:ANDROID_HOME
+          if (-not $sdkRoot) { $sdkRoot = 'C:\Android\android-sdk' }
+          Write-Host "SDK root: $sdkRoot"
+
+          $sm = Join-Path $sdkRoot 'cmdline-tools\latest\bin\sdkmanager.bat'
+          if (-not (Test-Path $sm)) {
+            $candidates = Get-ChildItem (Join-Path $sdkRoot 'cmdline-tools') -Recurse -Filter 'sdkmanager.bat' -ErrorAction SilentlyContinue
+            if ($candidates) { $sm = $candidates[0].FullName }
+          }
+          if (-not (Test-Path $sm)) { throw "sdkmanager not found under $sdkRoot" }
+          Write-Host "sdkmanager: $sm"
+
+          1..12 | ForEach-Object { 'y' } | & $sm --licenses | Out-Null
+          & $sm --install "platforms;android-35" "build-tools;35.0.0" "ndk;27.2.12479018" "cmake;3.22.1"
+          if ($LASTEXITCODE -ne 0) { throw "sdkmanager install failed: $LASTEXITCODE" }
 
       - name: Set up Rust (Android target)
         uses: dtolnay/rust-toolchain@stable
