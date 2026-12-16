@@ -147,3 +147,56 @@ jobs:
           name: idevice-ffi-arm64
           path: idevice-src/target/aarch64-linux-android/release/libidevice_ffi.so
           if-no-files-found: error
+
+  # GrandSlam SRP + 2FA bridge over Impactor's plume_core. Built inside the
+  # Impactor workspace so its [patch] for apple-codesign applies.
+  auth:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Rust (Android target)
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android
+
+      - name: Prepare Android SDK
+        shell: pwsh
+        run: |
+          $sdkRoot = $env:ANDROID_HOME
+          if (-not $sdkRoot) { $sdkRoot = 'C:\Android\android-sdk' }
+          $sm = Join-Path $sdkRoot 'cmdline-tools\latest\bin\sdkmanager.bat'
+          if (-not (Test-Path $sm)) {
+            $c = Get-ChildItem (Join-Path $sdkRoot 'cmdline-tools') -Recurse -Filter 'sdkmanager.bat' -ErrorAction SilentlyContinue
+            if ($c) { $sm = $c[0].FullName }
+          }
+          1..12 | ForEach-Object { 'y' } | & $sm --licenses | Out-Null
+          & $sm --install "ndk;27.2.12479018"
+          if ($LASTEXITCODE -ne 0) { throw "sdkmanager install failed: $LASTEXITCODE" }
+
+      - name: Clone Impactor and place auth bridge in its workspace
+        shell: pwsh
+        run: |
+          git clone --depth 1 https://github.com/claration/impactor.git impactor-src
+          Copy-Item -Recurse -Force auth_bridge impactor-src/crates/auth_bridge
+
+      - name: Build auth bridge for Android
+        shell: pwsh
+        run: |
+          $ndk = Join-Path $env:ANDROID_HOME 'ndk\27.2.12479018'
+          $bin = Join-Path $ndk 'toolchains\llvm\prebuilt\windows-x86_64\bin'
+          $env:CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER = Join-Path $bin 'aarch64-linux-android27-clang.cmd'
+          $env:CC_aarch64_linux_android = (Join-Path $bin 'clang.exe').Replace('\','/')
+          $env:CFLAGS_aarch64_linux_android = "--target=aarch64-linux-android27 --sysroot=$( (Join-Path (Split-Path $bin -Parent) 'sysroot').Replace('\','/') )"
+          $env:AR_aarch64_linux_android = (Join-Path $bin 'llvm-ar.exe').Replace('\','/')
+          cargo build --release --target aarch64-linux-android `
+            --manifest-path impactor-src/crates/auth_bridge/Cargo.toml
+          if ($LASTEXITCODE -ne 0) { throw "auth bridge build failed: $LASTEXITCODE" }
+
+      - name: Upload auth bridge archive
+        uses: actions/upload-artifact@v4
+        with:
+          name: auth-bridge-arm64
+          path: impactor-src/target/aarch64-linux-android/release/libauth_bridge.a
+          if-no-files-found: error
