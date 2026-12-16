@@ -124,7 +124,16 @@ jobs:
         shell: pwsh
         run: |
           $ndk = Join-Path $env:ANDROID_HOME 'ndk\27.2.12479018'
-          $env:CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER = Join-Path $ndk 'toolchains\llvm\prebuilt\windows-x86_64\bin\aarch64-linux-android27-clang.cmd'
+          $bin = Join-Path $ndk 'toolchains\llvm\prebuilt\windows-x86_64\bin'
+          $env:CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER = Join-Path $bin 'aarch64-linux-android27-clang.cmd'
+
+          # plist_ffi has a C build script driven by the `cc` crate. cc looks for
+          # `aarch64-linux-android-clang`, which NDK does not ship, so point it
+          # at clang.exe with an explicit target + sysroot.
+          $env:CC_aarch64_linux_android = Join-Path $bin 'clang.exe'
+          $env:CFLAGS_aarch64_linux_android = "--target=aarch64-linux-android27 --sysroot=$(Join-Path $bin 'sysroot')"
+          $env:AR_aarch64_linux_android = Join-Path $bin 'llvm-ar.exe'
+
           cargo build --release --target aarch64-linux-android `
             --manifest-path idevice-src/ffi/Cargo.toml `
             --no-default-features `
