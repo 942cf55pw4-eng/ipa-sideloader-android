@@ -181,6 +181,11 @@ jobs:
           git clone --depth 1 https://github.com/claration/impactor.git impactor-src
           Copy-Item -Recurse -Force auth_bridge impactor-src/crates/auth_bridge
 
+          # Cargo requires every in-tree crate to be listed as a workspace member.
+          $manifest = Get-Content 'impactor-src\Cargo.toml' -Raw
+          $manifest = $manifest.Replace('"crates/plume_utils",', '"crates/plume_utils",' + [Environment]::NewLine + '    "crates/auth_bridge",')
+          Set-Content -Path 'impactor-src\Cargo.toml' -Value $manifest -NoNewline
+
       - name: Build auth bridge for Android
         shell: pwsh
         run: |
