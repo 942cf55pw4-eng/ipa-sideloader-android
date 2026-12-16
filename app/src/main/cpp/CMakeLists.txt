@@ -16,7 +16,19 @@ endif()
 add_library(sideload_static STATIC IMPORTED)
 set_target_properties(sideload_static PROPERTIES IMPORTED_LOCATION "${RUST_STATIC}")
 
+# GrandSlam SRP + 2FA bridge (built in CI from Impactor/plume_core).
+# Linked as a SHARED library: two Rust staticlibs would each bundle std and
+# collide on rust_eh_personality / std::panicking::EMPTY_PANIC.
+set(AUTH_SHARED "${RUST_ROOT}/native/arm64-v8a/libauth_bridge.so")
+if(NOT EXISTS "${AUTH_SHARED}")
+    message(FATAL_ERROR
+        "Auth bridge missing: ${AUTH_SHARED}\n"
+        "Convert libauth_bridge.a into a .so (see README) and place it there")
+endif()
+add_library(auth_bridge SHARED IMPORTED)
+set_target_properties(auth_bridge PROPERTIES IMPORTED_LOCATION "${AUTH_SHARED}")
+
 add_library(sideloadjni SHARED sideload_jni.cpp)
 # On bionic, pthread/dl/m are part of libc — there are no separate libraries.
 # Only liblog is an actual NDK library.
-target_link_libraries(sideloadjni sideload_static log)
+target_link_libraries(sideloadjni sideload_static auth_bridge log)

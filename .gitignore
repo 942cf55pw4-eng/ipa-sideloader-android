@@ -5,5 +5,7 @@ local.properties
 app/build/
 app/.cxx/
 rust/target/
+rust/native/
+app/src/main/jniLibs/
 *.zip
 *.apk
