@@ -25,7 +25,7 @@ unsafe fn arg(ptr: *const c_char) -> String {
     if ptr.is_null() {
         String::new()
     } else {
-        CStr::from_ptr(ptr).to_string_lossy().into_owned()
+        unsafe { CStr::from_ptr(ptr) }.to_string_lossy().into_owned()
     }
 }
 
@@ -38,7 +38,7 @@ fn out(value: String) -> *mut c_char {
 #[no_mangle]
 pub unsafe extern "C" fn auth_string_free(ptr: *mut c_char) {
     if !ptr.is_null() {
-        drop(CString::from_raw(ptr));
+        drop(unsafe { CString::from_raw(ptr) });
     }
 }
 
@@ -60,9 +60,9 @@ pub unsafe extern "C" fn auth_login(
     password: *const c_char,
     anisette_json: *const c_char,
 ) -> *mut c_char {
-    let email = arg(email);
-    let password = arg(password);
-    let json = arg(anisette_json);
+    let email = unsafe { arg(email) };
+    let password = unsafe { arg(password) };
+    let json = unsafe { arg(anisette_json) };
 
     let headers: HashMap<String, String> = match serde_json::from_str(&json) {
         Ok(h) => h,
@@ -117,7 +117,7 @@ pub extern "C" fn auth_get_extras() -> *mut c_char {
 /// Submit the 6-digit code from a trusted device.
 #[no_mangle]
 pub unsafe extern "C" fn auth_verify_2fa(code: *const c_char) -> *mut c_char {
-    let code = arg(code);
+    let code = unsafe { arg(code) };
     match with_account(|a| runtime().block_on(a.verify_2fa(code))) {
         Ok(Ok(state)) => out(format!("{{\"state\":\"{:?}\"}}", state)),
         Ok(Err(e)) => err(e),
