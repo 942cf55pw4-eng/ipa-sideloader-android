@@ -28,6 +28,7 @@ object NativeBridge {
         packetSize: Int, vid: Int, pid: Int
     ): String
     external fun nativePair(socketPath: String): String
+    external fun nativePairExternal(socketPath: String): String
     external fun nativeSign(ipaPath: String, certPath: String, provPath: String, keyPath: String): String
     external fun nativeInstall(ipaPath: String): String
     external fun nativeAbort()

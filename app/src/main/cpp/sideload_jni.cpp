@@ -1,4 +1,4 @@
-﻿#include <jni.h>
+#include <jni.h>
 #include <dlfcn.h>
 #include <cstdio>
 #include <cstring>
@@ -184,16 +184,8 @@ Java_com_opencode_sideload_NativeBridge_nativePair(JNIEnv *env, jclass, jstring 
     std::string path = from_jstring(env, socketPath);
     if (path.empty()) path = "/data/local/tmp/usbmuxd_sideload.sock";
 
-    // If a real usbmuxd is already listening on this socket (root mode),
-    // skip our in-process mux bridge and pair directly through it.
-    bool external = (access(path.c_str(), F_OK) == 0);
-    if (external) {
-        PLOG("using external usbmuxd socket: %s", path.c_str());
-        std::string pairPath = path + ".pairing";
-        std::string res = do_pair_via_idevice(path, pairPath);
-        return env->NewStringUTF(res.c_str());
-    }
-
+    // In-app mux bridge mode: remove stale socket, start our own bridge.
+    unlink(path.c_str());
     int rc = mux_bridge_start(path.c_str());
     const char *hs = mux_bridge_handshake();
     bool hs_ok = (hs && std::strstr(hs, "ok ") == hs);
@@ -205,6 +197,16 @@ Java_com_opencode_sideload_NativeBridge_nativePair(JNIEnv *env, jclass, jstring 
             path.c_str(), hs ? hs : "null");
         return env->NewStringUTF(buf);
     }
+    std::string pairPath = path + ".pairing";
+    std::string res = do_pair_via_idevice(path, pairPath);
+    return env->NewStringUTF(res.c_str());
+}
+
+JNIEXPORT jstring JNICALL
+Java_com_opencode_sideload_NativeBridge_nativePairExternal(JNIEnv *env, jclass, jstring socketPath) {
+    std::string path = from_jstring(env, socketPath);
+    if (path.empty()) path = "/var/run/usbmuxd";
+    PLOG("using external usbmuxd socket: %s", path.c_str());
     std::string pairPath = path + ".pairing";
     std::string res = do_pair_via_idevice(path, pairPath);
     return env->NewStringUTF(res.c_str());

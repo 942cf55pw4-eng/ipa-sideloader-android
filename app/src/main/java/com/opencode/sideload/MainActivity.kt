@@ -9,6 +9,8 @@ import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -184,7 +186,8 @@ private fun SideloadScreen(activity: MainActivity) {
                     Text("3. iPhone over USB (UsbManager permission)", style = MaterialTheme.typography.titleMedium)
                     Text("status: ${s.status}")
                     Spacer(Modifier.height(8.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    @OptIn(ExperimentalLayoutApi::class)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Button(onClick = {
                             val device = usb.findAppleDevice()
                             if (device == null) {
@@ -203,20 +206,20 @@ private fun SideloadScreen(activity: MainActivity) {
                                     }
                                 }
                             }
-                        }, enabled = !s.busy) { Text("Find iPhone / Connect") }
+                        }, enabled = !s.busy) { Text("Connect (USB)") }
                         Button(onClick = {
-                            val sock = File(activity.cacheDir, "usbmuxd.sock").absolutePath
+                            val sock = File(activity.cacheDir, "usbmuxd_inapp.sock").absolutePath
                             run("pair") { NativeBridge.nativePair(sock) }
-                        }, enabled = !s.busy) { Text("Pair / Trust") }
+                        }, enabled = !s.busy) { Text("Pair (in-app mux)") }
                         Button(onClick = {
                             run("usbmuxd") {
                                 val r = usb.startRootUsbmuxd()
                                 s.add("usbmuxd: $r")
                                 val sock = File(activity.cacheDir, "usbmuxd.sock").absolutePath
-                                NativeBridge.nativePair(sock)
+                                NativeBridge.nativePairExternal(sock)
                             }
                         }, enabled = !s.busy) { Text("Root usbmuxd + Pair") }
-                        Button(onClick = { run("install") { NativeBridge.nativeInstall(s.ipaPath) } }, enabled = !s.busy && s.ipaPath.isNotEmpty()) { Text("Install") }
+                        Button(onClick = { run("install") { NativeBridge.nativeInstall(s.ipaPath) } }, enabled = !s.busy && s.ipaPath.isNotEmpty()) { Text("Install IPA") }
                     }
                 }
             }
