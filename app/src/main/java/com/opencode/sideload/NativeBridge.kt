@@ -22,7 +22,12 @@ object NativeBridge {
         fd: Int, iface: Int, epIn: Int, epOut: Int,
         packetSize: Int, vid: Int, pid: Int
     ): String
-    external fun nativePair(): String
+    /** Root fallback: open /dev/bus/usb node directly (after su chmod). */
+    external fun nativeConnectPath(
+        path: String, iface: Int, epIn: Int, epOut: Int,
+        packetSize: Int, vid: Int, pid: Int
+    ): String
+    external fun nativePair(socketPath: String): String
     external fun nativeSign(ipaPath: String, certPath: String, provPath: String, keyPath: String): String
     external fun nativeInstall(ipaPath: String): String
     external fun nativeAbort()

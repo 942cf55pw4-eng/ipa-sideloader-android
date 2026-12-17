@@ -204,7 +204,18 @@ private fun SideloadScreen(activity: MainActivity) {
                                 }
                             }
                         }, enabled = !s.busy) { Text("Find iPhone / Connect") }
-                        Button(onClick = { run("pair") { NativeBridge.nativePair() } }, enabled = !s.busy) { Text("Pair / Trust") }
+                        Button(onClick = {
+                            val sock = File(activity.cacheDir, "usbmuxd.sock").absolutePath
+                            run("pair") { NativeBridge.nativePair(sock) }
+                        }, enabled = !s.busy) { Text("Pair / Trust") }
+                        Button(onClick = {
+                            run("usbmuxd") {
+                                val r = usb.startRootUsbmuxd()
+                                s.add("usbmuxd: $r")
+                                val sock = File(activity.cacheDir, "usbmuxd.sock").absolutePath
+                                NativeBridge.nativePair(sock)
+                            }
+                        }, enabled = !s.busy) { Text("Root usbmuxd + Pair") }
                         Button(onClick = { run("install") { NativeBridge.nativeInstall(s.ipaPath) } }, enabled = !s.busy && s.ipaPath.isNotEmpty()) { Text("Install") }
                     }
                 }

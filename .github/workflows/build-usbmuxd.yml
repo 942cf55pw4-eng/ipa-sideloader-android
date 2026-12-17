@@ -1,0 +1,40 @@
+name: Build usbmuxd (Android arm64)
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - scripts/build_usbmuxd_android.sh
+      - .github/workflows/build-usbmuxd.yml
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install deps
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y autoconf automake libtool pkg-config make git
+
+      - name: Setup NDK
+        uses: nttld/setup-ndk@v1
+        id: setup-ndk
+        with:
+          ndk-version: r27c
+
+      - name: Build usbmuxd for aarch64-linux-android
+        env:
+          ANDROID_NDK_HOME: ${{ steps.setup-ndk.outputs.ndk-path }}
+          OUT_DIR: ${{ github.workspace }}/out
+        run: |
+          chmod +x scripts/build_usbmuxd_android.sh
+          bash scripts/build_usbmuxd_android.sh
+          ls -la out/
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: usbmuxd-android-arm64
+          path: out/usbmuxd

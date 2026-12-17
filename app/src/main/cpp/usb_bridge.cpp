@@ -5,6 +5,7 @@
 #include <cerrno>
 #include <cstdio>
 #include <cstring>
+#include <fcntl.h>
 #include <string>
 
 #include <linux/usbdevice_fs.h>
@@ -38,7 +39,7 @@ void usb_bridge_string_free(char *ptr) {
 
 /**
  * Initialise the USB bridge from a UsbDeviceConnection fd + bulk endpoints.
- * Interface is claimed by UsbManager already; if not, try usbdevfs as well.
+ * Tries to detach kernel driver and claim interface via usbdevfs ioctls.
  */
 char *usb_bridge_connect(int fd, int iface, int ep_in, int ep_out,
                          int packet_size, int vid, int pid) {
@@ -51,20 +52,52 @@ char *usb_bridge_connect(int fd, int iface, int ep_in, int ep_out,
     g_ep_out = ep_out;
     g_packet_size = packet_size > 0 ? packet_size : 64;
 
-    // Already claimed by UsbManager.claimInterface(); tolerate EINVAL/EBUSY.
     unsigned int interface_id = static_cast<unsigned int>(iface);
-    int rc = ioctl(fd, USBDEVFS_CLAIMINTERFACE, &interface_id);
-    bool claimed = (rc == 0 || errno == EBUSY || errno == EINVAL);
 
-    char buf[512];
+    // Detach kernel driver if present (best effort).
+    struct usbdevfs_getdriver getdrv = {};
+    getdrv.interface = iface;
+    int drv_rc = ioctl(fd, USBDEVFS_GETDRIVER, &getdrv);
+    bool detached = false;
+    if (drv_rc == 0) {
+        struct usbdevfs_ioctl cmd = {};
+        cmd.ifno = iface;
+        cmd.ioctl_code = USBDEVFS_DISCONNECT;
+        cmd.data = nullptr;
+        detached = (ioctl(fd, USBDEVFS_IOCTL, &cmd) == 0);
+    }
+
+    int rc = ioctl(fd, USBDEVFS_CLAIMINTERFACE, &interface_id);
+    int claim_errno = (rc == 0) ? 0 : errno;
+    // EBUSY can mean Java UsbDeviceConnection already claimed it for us.
+    bool claimed = (rc == 0 || errno == EBUSY);
+
+    char buf[768];
     std::snprintf(
         buf, sizeof(buf),
         "{\"ok\":%s,\"vid\":\"0x%04X\",\"pid\":\"0x%04X\",\"fd\":%d,"
         "\"interface\":%d,\"ep_in\":\"0x%02X\",\"ep_out\":\"0x%02X\","
-        "\"packet_size\":%d,\"claimed\":%s,\"transport\":\"usbdevfs bulk\"}",
+        "\"packet_size\":%d,\"claimed\":%s,\"claim_errno\":%d,"
+        "\"kernel_driver\":\"%s\",\"detached\":%s,\"transport\":\"usbdevfs bulk\"}",
         claimed ? "true" : "false", vid, pid, fd, iface, ep_in, ep_out,
-        g_packet_size, claimed ? "true" : "false");
+        g_packet_size, claimed ? "true" : "false", claim_errno,
+        (drv_rc == 0 ? getdrv.driver : "none"), detached ? "true" : "false");
     return dup_json(buf);
+}
+
+/** Open device node directly (root fallback) then claim interface. */
+char *usb_bridge_connect_path(const char *path, int iface, int ep_in, int ep_out,
+                              int packet_size, int vid, int pid) {
+    if (path == nullptr || path[0] == '\0') {
+        return dup_json("{\"ok\":false,\"error\":\"empty path\"}");
+    }
+    int fd = open(path, O_RDWR | O_CLOEXEC);
+    if (fd < 0) {
+        char buf[256];
+        std::snprintf(buf, sizeof(buf), "{\"ok\":false,\"error\":\"open(%s) failed\",\"errno\":%d}", path, errno);
+        return dup_json(buf);
+    }
+    return usb_bridge_connect(fd, iface, ep_in, ep_out, packet_size, vid, pid);
 }
 
 /** Low-level bulk IN. Returns bytes read, or negative errno. */
