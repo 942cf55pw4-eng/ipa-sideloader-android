@@ -283,7 +283,7 @@ class UsbBridge(private val context: Context) {
         }
         val sock = File(context.cacheDir, "usbmuxd.sock").absolutePath
         val out = File(context.cacheDir, "usbmuxd.out").absolutePath
-        val cmd = "killall usbmuxd_exec 2>/dev/null; rm -f  /data/local/tmp/usbmuxd.pid; cp  /data/local/tmp/usbmuxd_exec && chmod 755 /data/local/tmp/usbmuxd_exec && nohup /data/local/tmp/usbmuxd_exec -S  -P /data/local/tmp/usbmuxd.pid -v >/data/local/tmp/usbmuxd.out 2>&1 & echo STARTED"
+        val cmd = "killall usbmuxd_exec 2>/dev/null; rm -f $sock /data/local/tmp/usbmuxd.pid; cp ${helper.absolutePath} /data/local/tmp/usbmuxd_exec && chmod 755 /data/local/tmp/usbmuxd_exec && nohup /data/local/tmp/usbmuxd_exec -S $sock -P /data/local/tmp/usbmuxd.pid -v >/data/local/tmp/usbmuxd.out 2>&1 & echo STARTED"
         return try {
             val p = ProcessBuilder("su", "-c", cmd).redirectErrorStream(true).start()
             val text = p.inputStream.bufferedReader().readText().trim()
