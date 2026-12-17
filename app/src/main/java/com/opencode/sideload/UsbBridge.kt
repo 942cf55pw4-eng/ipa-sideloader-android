@@ -283,7 +283,7 @@ class UsbBridge(private val context: Context) {
         }
         val sock = File(context.cacheDir, "usbmuxd.sock").absolutePath
         val out = File(context.cacheDir, "usbmuxd.out").absolutePath
-        val cmd = "killall usbmuxd_exec 2>/dev/null; rm -f $sock; cp ${helper.absolutePath} /data/local/tmp/usbmuxd_exec && chmod 755 /data/local/tmp/usbmuxd_exec && nohup /data/local/tmp/usbmuxd_exec -f -s $sock -v >/data/local/tmp/usbmuxd.out 2>&1 & echo STARTED"
+        val cmd = "killall usbmuxd_exec 2>/dev/null; rm -f  /data/local/tmp/usbmuxd.pid; cp  /data/local/tmp/usbmuxd_exec && chmod 755 /data/local/tmp/usbmuxd_exec && nohup /data/local/tmp/usbmuxd_exec -S  -P /data/local/tmp/usbmuxd.pid -v >/data/local/tmp/usbmuxd.out 2>&1 & echo STARTED"
         return try {
             val p = ProcessBuilder("su", "-c", cmd).redirectErrorStream(true).start()
             val text = p.inputStream.bufferedReader().readText().trim()
@@ -293,7 +293,11 @@ class UsbBridge(private val context: Context) {
                 Thread.sleep(250)
                 if (File(sock).exists()) { ready = true; break }
             }
-            "{\"ok\":$ready,\"socket\":\"$sock\",\"rc\":$rc,\"start\":\"$text\"}"
+            val tail = try {
+                val lp = ProcessBuilder("su", "-c", "tail -20 /data/local/tmp/usbmuxd.out 2>&1").redirectErrorStream(true).start()
+                lp.inputStream.bufferedReader().readText().trim().take(1200)
+            } catch (_: Exception) { "" }
+            "{\"ok\":$ready,\"socket\":\"$sock\",\"rc\":$rc,\"start\":\"$text\",\"log\":${org.json.JSONObject.quote(tail)}}"
         } catch (e: Exception) {
             "{\"ok\":false,\"detail\":\"su failed: ${e.message}\"}"
         }

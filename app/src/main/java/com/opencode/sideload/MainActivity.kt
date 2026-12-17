@@ -213,6 +213,8 @@ private fun SideloadScreen(activity: MainActivity) {
                         }, enabled = !s.busy) { Text("Pair (in-app mux)") }
                         Button(onClick = {
                             run("usbmuxd") {
+                                // Release app USB claim so root usbmuxd can access the device.
+                                usb.close()
                                 val r = usb.startRootUsbmuxd()
                                 s.add("usbmuxd: $r")
                                 val sock = File(activity.cacheDir, "usbmuxd.sock").absolutePath
