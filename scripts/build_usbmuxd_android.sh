@@ -67,15 +67,20 @@ build_usbmuxd() {
   cd usbmuxd
   git clean -xfd || true
   sed -i 's/-lpthread//g' src/Makefile.am configure.ac || true
+  # preflight needs libimobiledevice; we don't need it for basic muxd.
+  sed -i 's/as_fn_error.*preflight worker support requested but libimobiledevice could not be found.*/enable_preflight=no; echo "preflight disabled (no libimobiledevice)"/' configure.ac || true
   NOCONFIGURE=1 ./autogen.sh
+  ./configure --host=$TARGET --prefix="$PREFIX" --enable-static --disable-shared \
+    --without-systemd --without-preflight --with-udevrulesdir="$PREFIX/udev" || \
   ./configure --host=$TARGET --prefix="$PREFIX" --enable-static --disable-shared \
     --without-systemd --with-udevrulesdir="$PREFIX/udev"
   make -j$(nproc) || true
   # Link manually if autotools chokes on android specifics.
   if [ ! -f src/usbmuxd ]; then
     echo "autotools build failed, trying manual link..."
+    SRCS=$(ls $WORK/usbmuxd/src/*.c | grep -v 'preflight' || ls $WORK/usbmuxd/src/*.c)
     $CC $CFLAGS -I"$PREFIX/include" -I"$WORK/usbmuxd/src" -I"$WORK/usbmuxd" \
-      $WORK/usbmuxd/src/*.c \
+      $SRCS \
       "$PREFIX/lib/libimobiledevice-glue-1.0.a" "$PREFIX/lib/libplist-2.0.a" "$PREFIX/lib/libusb-1.0.a" \
       -llog -o "$OUT_DIR/usbmuxd" $LDFLAGS
   else
